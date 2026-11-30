@@ -1,0 +1,73 @@
+<?php require 'cama.php'; ?>
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>CRUD Camas - Albergue</title>
+    <style>
+        body { font-family: sans-serif; max-width: 650px; margin: 30px auto; padding: 0 15px; }
+        form { background: #f4f4f4; padding: 15px; border-radius: 6px; margin-bottom: 20px; }
+        input, select, button { padding: 8px; margin: 4px 0; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { border: 1px solid #ccc; padding: 8px; text-align: left; }
+        th { background: #eee; }
+    </style>
+</head>
+<body>
+
+    <h2>🛏️ Controle de Camas do Albergue</h2>
+
+    <!-- FORMULÁRIO -->
+    <form method="POST">
+        <input type="hidden" name="id" value="<?= $cama_editar['id'] ?? '' ?>">
+        
+        <input type="text" name="numero" placeholder="Nº da Cama (ex: 01-A)" required 
+               value="<?= htmlspecialchars($cama_editar['numero'] ?? '') ?>">
+               
+        <input type="text" name="quarto" placeholder="Quarto (ex: Misto 1)" required 
+               value="<?= htmlspecialchars($cama_editar['quarto'] ?? '') ?>">
+               
+        <select name="status">
+            <option value="Livre" <?= ($cama_editar['status'] ?? '') === 'Livre' ? 'selected' : '' ?>>Livre</option>
+            <option value="Ocupada" <?= ($cama_editar['status'] ?? '') === 'Ocupada' ? 'selected' : '' ?>>Ocupada</option>
+            <option value="Manutenção" <?= ($cama_editar['status'] ?? '') === 'Manutenção' ? 'selected' : '' ?>>Manutenção</option>
+        </select>
+
+        <button type="submit"><?= $cama_editar ? 'Salvar Alteração' : 'Adicionar Cama' ?></button>
+        
+        <?php if ($cama_editar): ?>
+            <a href="index.php">Cancelar</a>
+        <?php endif; ?>
+    </form>
+
+    <!-- LISTAGEM -->
+    <table>
+        <thead>
+            <tr>
+                <th>Cama</th>
+                <th>Quarto</th>
+                <th>Status</th>
+                <th>Ações</th>
+            </tr>
+        </thead>
+        <tbody>
+            <?php foreach ($camas as $cama): ?>
+            <tr>
+                <td><?= htmlspecialchars($cama['numero']) ?></td>
+                <td><?= htmlspecialchars($cama['quarto']) ?></td>
+                <td><strong><?= htmlspecialchars($cama['status']) ?></strong></td>
+                <td>
+                    <a href="?editar=<?= $cama['id'] ?>">Editar</a> | 
+                    <a href="?excluir=<?= $cama['id'] ?>" onclick="return confirm('Excluir esta cama?')">Excluir</a>
+                </td>
+            </tr>
+            <?php endforeach; ?>
+            
+            <?php if (empty($camas)): ?>
+            <tr><td colspan="4">Nenhuma cama cadastrada.</td></tr>
+            <?php endif; ?>
+        </tbody>
+    </table>
+
+</body>
+</html>
