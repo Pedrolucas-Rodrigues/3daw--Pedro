@@ -1,0 +1,1 @@
+</main><footer class="site-footer"><div><strong>Albergue do Almeidão</strong><p>Hospedagem simples, acolhedora e prática.</p></div><span>Projeto acadêmico • Pagamentos demonstrativos</span></footer><script src="<?=h(url('assets/js/script.js'))?>"></script></body></html>

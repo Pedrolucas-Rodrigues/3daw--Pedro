@@ -1,0 +1,5 @@
+document.addEventListener('DOMContentLoaded',()=>{
+  const form=document.querySelector('#booking-form');
+  if(form){const boxes=[...form.querySelectorAll('input[name="camas[]"]')],out=document.querySelector('#booking-total');const nights=()=>{const a=new Date(form.entrada.value+'T00:00:00'),b=new Date(form.saida.value+'T00:00:00');return Number.isFinite(a.getTime())&&Number.isFinite(b.getTime())&&b>a?(b-a)/86400000:0};const update=()=>{const total=boxes.filter(x=>x.checked).reduce((s,x)=>s+Number(x.dataset.price||0),0)*nights();out.textContent=total.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});};boxes.forEach(x=>x.addEventListener('change',update));form.entrada.addEventListener('change',update);form.saida.addEventListener('change',update);update();form.addEventListener('submit',e=>{if(!boxes.some(x=>x.checked)){e.preventDefault();alert('Selecione pelo menos uma cama.');}});}
+  document.querySelectorAll('form[data-confirm]').forEach(f=>f.addEventListener('submit',e=>{if(!confirm(f.dataset.confirm))e.preventDefault();}));
+});

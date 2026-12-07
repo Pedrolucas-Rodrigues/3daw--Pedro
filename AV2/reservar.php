@@ -1,0 +1,14 @@
+<?php
+require_once __DIR__.'/config/conexao.php';require_once __DIR__.'/includes/auth.php';require_client();
+$quartoId=(int)($_GET['quarto']??$_POST['quarto_id']??0);$entrada=$_GET['entrada']??$_POST['entrada']??date('Y-m-d',strtotime('+1 day'));$saida=$_GET['saida']??$_POST['saida']??date('Y-m-d',strtotime('+2 days'));
+$stmt=$pdo->prepare("SELECT * FROM quartos WHERE id=? AND status='ativo'");$stmt->execute([$quartoId]);$quarto=$stmt->fetch();if(!$quarto){flash('Quarto não encontrado.','error');redirect('index.php');}
+$valid=(bool)(strtotime($entrada)&&strtotime($saida)&&$saida>$entrada);
+$occupied=[];if($valid){$s=$pdo->prepare("SELECT rc.cama_id FROM reserva_camas rc JOIN reservas r ON r.id=rc.reserva_id WHERE r.status IN ('pendente','confirmada') AND r.data_entrada < ? AND r.data_saida > ?");$s->execute([$saida,$entrada]);$occupied=array_column($s->fetchAll(),'cama_id');}
+$s=$pdo->prepare("SELECT * FROM camas WHERE quarto_id=? AND status='disponivel' ORDER BY id");$s->execute([$quartoId]);$camas=$s->fetchAll();$nights=$valid?(int)((strtotime($saida)-strtotime($entrada))/86400):0;
+$pageTitle='Reservar camas';require __DIR__.'/includes/header.php';?>
+<section class="section narrow"><a class="back-link" href="<?=h(url('index.php'))?>">← Voltar aos quartos</a><span class="eyebrow">RESERVA</span><h1>Quarto <?=h($quarto['numero'])?></h1><p><?=h($quarto['descricao'])?> · <?=h($quarto['caracteristicas'])?></p>
+<?php if(!$valid):?><div class="notice error">Datas inválidas. A saída deve ser depois da entrada.</div><?php else:?>
+<form method="post" action="<?=h(url('actions/reserva.php'))?>" class="form-stack" id="booking-form"><?=csrf_field()?><input type="hidden" name="quarto_id" value="<?=$quartoId?>"><label>Entrada<input type="date" name="entrada" value="<?=h($entrada)?>" required></label><label>Saída<input type="date" name="saida" value="<?=h($saida)?>" required></label><p class="muted">Período: <?=$nights?> diária(s). Escolha uma ou mais camas. Para reservar o quarto inteiro, selecione todas as camas disponíveis.</p>
+<div class="bed-select-list"><?php foreach($camas as $c):$busy=in_array($c['id'],$occupied);?><label class="bed-select <?= $busy?'is-busy':'' ?>"><input type="checkbox" name="camas[]" value="<?=$c['id']?>" data-price="<?=h($c['valor_diaria'])?>" <?=$busy?'disabled':''?>><span><strong><?=h($c['identificacao'])?> — <?=h($c['tipo'])?></strong><small><?=h($c['caracteristicas'])?></small><?php if($busy):?><em>Indisponível neste período</em><?php else:?><em><?=money($c['valor_diaria'])?> / diária</em><?php endif;?></span></label><?php endforeach;?></div>
+<div class="booking-total"><span>Total estimado</span><strong id="booking-total">R$ 0,00</strong></div><button class="button button-full" type="submit">Confirmar reserva</button></form><?php endif;?></section>
+<?php require __DIR__.'/includes/footer.php';?>

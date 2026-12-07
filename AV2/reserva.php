@@ -1,0 +1,13 @@
+<?php
+require_once __DIR__.'/../config/conexao.php';require_once __DIR__.'/../includes/auth.php';require_client();
+if($_SERVER['REQUEST_METHOD']!=='POST')redirect('index.php');check_csrf();
+$quartoId=(int)($_POST['quarto_id']??0);$entrada=$_POST['entrada']??'';$saida=$_POST['saida']??'';$ids=array_values(array_unique(array_map('intval',$_POST['camas']??[])));
+if(!$ids||!strtotime($entrada)||!strtotime($saida)||$saida<=$entrada||$entrada<date('Y-m-d')){flash('Selecione camas e um período válido.','error');redirect('index.php');}
+$dt1=new DateTime($entrada);$dt2=new DateTime($saida);$nights=(int)$dt1->diff($dt2)->days;if($nights<1){flash('Período inválido.','error');redirect('index.php');}
+try{$pdo->beginTransaction();
+$q=$pdo->prepare("SELECT id FROM quartos WHERE id=? AND status='ativo'");$q->execute([$quartoId]);if(!$q->fetch())throw new Exception('Quarto inválido.');
+$marks=implode(',',array_fill(0,count($ids),'?'));
+$stmt=$pdo->prepare("SELECT id,quarto_id,valor_diaria FROM camas WHERE id IN ($marks) AND quarto_id=? AND status='disponivel' FOR UPDATE");$stmt->execute([...$ids,$quartoId]);$beds=$stmt->fetchAll();if(count($beds)!==count($ids))throw new Exception('Uma ou mais camas não pertencem ao quarto ou estão inativas.');
+$conf=$pdo->prepare("SELECT COUNT(*) FROM reserva_camas rc JOIN reservas r ON r.id=rc.reserva_id WHERE rc.cama_id=? AND r.status IN ('pendente','confirmada') AND r.data_entrada < ? AND r.data_saida > ?");$total=0;foreach($beds as $b){$conf->execute([$b['id'],$saida,$entrada]);if((int)$conf->fetchColumn()>0)throw new Exception('Uma das camas acabou de ser reservada para esse período. Escolha novamente.');$total+=(float)$b['valor_diaria']*$nights;}
+$ins=$pdo->prepare("INSERT INTO reservas(usuario_id,data_entrada,data_saida,valor_total,status) VALUES(?,?,?,?, 'confirmada')");$ins->execute([$_SESSION['user']['id'],$entrada,$saida,$total]);$resId=(int)$pdo->lastInsertId();$link=$pdo->prepare('INSERT INTO reserva_camas(reserva_id,cama_id,valor_diaria) VALUES(?,?,?)');foreach($beds as $b)$link->execute([$resId,$b['id'],$b['valor_diaria']]);$pay=$pdo->prepare("INSERT INTO pagamentos(reserva_id,valor,forma_pagamento,status) VALUES(?,?, 'A combinar','pendente')");$pay->execute([$resId,$total]);$pdo->commit();flash('Reserva criada! Consulte a área do cliente para ver os detalhes e o pagamento.');redirect('cliente/reservas.php');
+}catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();flash($e instanceof PDOException?'Não foi possível concluir a reserva. Tente novamente.':$e->getMessage(),'error');redirect('reservar.php?quarto='.$quartoId.'&entrada='.urlencode($entrada).'&saida='.urlencode($saida));}
